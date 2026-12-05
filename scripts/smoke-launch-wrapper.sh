@@ -32,6 +32,7 @@ cat >"$PACKAGE_DIR/bin/flycast" <<'EOF'
 set -euo pipefail
 for name in HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME \
     XDG_RUNTIME_DIR TMPDIR SDL_VIDEODRIVER SDL_AUDIODRIVER PULSE_SERVER \
+    WAYLAND_DISPLAY \
     FLYCAST_UI_ROTATE_90 UMRK_RA_ACCOUNT_VERSION UMRK_RA_ACCOUNT_STATE \
     UMRK_RA_ACCOUNT_USERNAME UMRK_RA_ACCOUNT_PASSWORD UMRK_RA_ACCOUNT_REVISION \
     UMRK_FLYCAST_RA_ROUTE FLYCAST_PROBE FLYCAST_CONFIG_OVERRIDES; do
@@ -48,6 +49,10 @@ for argument in "$@"; do
 done
 EOF
 chmod 0755 "$PACKAGE_DIR/bin/flycast" "$PACKAGE_DIR/launch.sh"
+
+# Leaf's own OS says so with LEAF_DISPLAY_SERVER (below); every other case is
+# stock's, whatever the shell running this has.
+unset LEAF_DISPLAY_SERVER
 
 run_wrapper() {
     bios_path="${1:-$BIOS_PATH_TEST}"
@@ -565,4 +570,44 @@ assert_display_absent 'window:width='
 run_wrapper_display hdmi '1280x7a0' '4:3'
 assert_display_absent 'window:width='
 
-printf 'Verified launch wrapper paths, quoting, seed policy, account and route handoff, RetroArch credential scrub, probe override policy, user-config preservation, and the panel and TV display handoff\n'
+# Leaf's own OS (LEAF_DISPLAY_SERVER=wayland): a Wayland client, upright at the
+# launcher's size; the compositor's socket by full path, since XDG_RUNTIME_DIR
+# moves to Flycast's own folder; the OS's SDL picks its own audio; and the Leaf
+# Gamepad starts from the Loong's mapping. Stock never seeds that mapping.
+if [ -e "$CONFIG_DIR/mappings/SDL_Leaf Gamepad.cfg" ]; then
+    echo "launch wrapper seeded the Leaf Gamepad mapping on stock" >&2
+    exit 1
+fi
+env -u UMRK_ENV_FILE -u LEAF_DISPLAY_OUTPUT -u LEAF_DISPLAY_CONNECTOR \
+    -u LEAF_DISPLAY_MODE -u LEAF_DISPLAY_ASPECT -u SDL_AUDIODRIVER -u PULSE_SERVER \
+    PLATFORM=mlp1 \
+    SDCARD_PATH="$SDCARD_PATH_TEST" \
+    USERDATA_PATH="$USERDATA_PATH_TEST" \
+    BIOS_PATH="$BIOS_PATH_TEST" \
+    SAVES_PATH="$SAVES_PATH_TEST" \
+    STATES_PATH="$STATES_PATH_TEST" \
+    CHEATS_PATH="$CHEATS_PATH_TEST" \
+    LOGS_PATH="$LOGS_PATH_TEST" \
+    UMRK_RUNTIME_PATH="$RUNTIME_PATH_TEST" \
+    LEAF_DISPLAY_SERVER=wayland \
+    XDG_RUNTIME_DIR=/run/gg/xdg \
+    WAYLAND_DISPLAY=wayland-1 \
+    CAT_WINDOW_WIDTH=960 \
+    CAT_WINDOW_HEIGHT=720 \
+    "$PACKAGE_DIR/launch.sh" "$ROM_PATH"
+grep -F 'SDL_VIDEODRIVER=<wayland>' "$LOG_FILE" >/dev/null
+grep -F 'WAYLAND_DISPLAY=</run/gg/xdg/wayland-1>' "$LOG_FILE" >/dev/null
+grep -F "XDG_RUNTIME_DIR=<$RUNTIME_PATH_TEST/flycast>" "$LOG_FILE" >/dev/null
+grep -F 'SDL_AUDIODRIVER=<>' "$LOG_FILE" >/dev/null
+grep -F 'PULSE_SERVER=<>' "$LOG_FILE" >/dev/null
+grep -F 'FLYCAST_UI_ROTATE_90=<>' "$LOG_FILE" >/dev/null
+grep -F 'config:rend.Rotate90=no' "$LOG_FILE" >/dev/null
+grep -F 'window:width=960,window:height=720' "$LOG_FILE" >/dev/null
+assert_display_absent 'config:rend.Rotate90=yes'
+cmp -s "$PACKAGE_DIR/defaults/SDL_Loong Gamepad.cfg" \
+    "$CONFIG_DIR/mappings/SDL_Leaf Gamepad.cfg" || {
+    echo "launch wrapper did not seed the Leaf Gamepad mapping on Wayland" >&2
+    exit 1
+}
+
+printf 'Verified launch wrapper paths, quoting, seed policy, account and route handoff, RetroArch credential scrub, probe override policy, user-config preservation, the panel and TV display handoff, and the Wayland client on xylem\n'

@@ -183,6 +183,27 @@ if [ ! -f "$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg" ]; then
         "$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg"
 fi
 
+# Leaf on its own OS (xylem) runs every game as a client of its Wayland
+# compositor, and says so with LEAF_DISPLAY_SERVER=wayland; stock never sets
+# it. The compositor owns the display and turns the picture for the panel, so
+# Flycast draws upright at the launcher's size, as on a TV. Its socket is
+# named by full path here, since XDG_RUNTIME_DIR moves to Flycast's own folder
+# below. The pad there is the Leaf Gamepad: the Loong's buttons under another
+# name, so it starts from the same mapping (a later mapping upgrade below has
+# to cover both files).
+DISPLAY_IS_WAYLAND=0
+if [ "${LEAF_DISPLAY_SERVER:-}" = wayland ]; then
+    DISPLAY_IS_WAYLAND=1
+    case "${WAYLAND_DISPLAY:-wayland-0}" in
+        /*) ;;
+        *) export WAYLAND_DISPLAY="${XDG_RUNTIME_DIR:-/run}/${WAYLAND_DISPLAY:-wayland-0}" ;;
+    esac
+    if [ ! -f "$CONFIG_DIR/mappings/SDL_Leaf Gamepad.cfg" ]; then
+        cp "$ROOT_DIR/defaults/SDL_Loong Gamepad.cfg" \
+            "$CONFIG_DIR/mappings/SDL_Leaf Gamepad.cfg"
+    fi
+fi
+
 INSTALLED_VERSION=0
 if [ -f "$INSTALLED_VERSION_FILE" ]; then
     INSTALLED_VERSION="$(tr -d '[:space:]' <"$INSTALLED_VERSION_FILE")"
@@ -285,10 +306,17 @@ export XDG_CACHE_HOME="$CACHE_HOME"
 export XDG_RUNTIME_DIR="$RUNTIME_DIR"
 export TMPDIR="$RUNTIME_DIR"
 
-export SDL_VIDEODRIVER=kmsdrm
-export SDL_KMSDRM_REQUIRE_DRM_MASTER=1
-export SDL_AUDIODRIVER=pulseaudio
-export PULSE_SERVER="${PULSE_SERVER:-unix:/tmp/pulse-socket}"
+if [ "$DISPLAY_IS_WAYLAND" = 1 ]; then
+    # The OS's SDL picks its own audio driver: there it is ALSA, whose default
+    # device is PulseAudio's plugin, and PulseAudio is found by its own
+    # client.conf.
+    export SDL_VIDEODRIVER=wayland
+else
+    export SDL_VIDEODRIVER=kmsdrm
+    export SDL_KMSDRM_REQUIRE_DRM_MASTER=1
+    export SDL_AUDIODRIVER=pulseaudio
+    export PULSE_SERVER="${PULSE_SERVER:-unix:/tmp/pulse-socket}"
+fi
 # Leaf says which screen the game is on (LEAF_DISPLAY_*, set by jawakad; unset
 # means the built-in panel). The panel is a portrait part mounted sideways, so
 # the picture and the menus are rotated for it. A TV needs neither, and gets
@@ -310,7 +338,7 @@ if [ "${LEAF_DISPLAY_OUTPUT:-panel}" = hdmi ]; then
             ;;
     esac
 fi
-if [ "$DISPLAY_IS_TV" = 1 ]; then
+if [ "$DISPLAY_IS_TV" = 1 ] || [ "$DISPLAY_IS_WAYLAND" = 1 ]; then
     # The menu patch rotates whenever the variable exists, whatever its value.
     unset FLYCAST_UI_ROTATE_90
 else
@@ -358,6 +386,10 @@ if [ "$DISPLAY_IS_TV" = 1 ]; then
     if [ "${LEAF_DISPLAY_ASPECT:-4:3}" = stretch ]; then
         append_override "config:rend.ScreenStretching=134"
     fi
+elif [ "$DISPLAY_IS_WAYLAND" = 1 ]; then
+    append_override "config:rend.Rotate90=no"
+    append_override "window:width=${CAT_WINDOW_WIDTH:-960}"
+    append_override "window:height=${CAT_WINDOW_HEIGHT:-720}"
 else
     append_override "config:rend.Rotate90=yes"
 fi
