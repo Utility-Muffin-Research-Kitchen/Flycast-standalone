@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "mlp1_toolchain_image": "ghcr.io/utility-muffin-research-kitchen/mlp1-toolchain@sha256:66aac16fb8b07e663c9b4d66970f272df195a6eba98dfad8286eabbaa617faf9",
+  "mlp1_toolchain_image": "ghcr.io/utility-muffin-research-kitchen/xylem-toolchain@sha256:060271ce8aa5d90043ed1b753da5c76e459d2fbd28628a4bfa96e0ae7eff40e7",
   "mlp1_toolchain_image_note": "Digest-pinned published toolchain. The locally built ':local' tag is not a build input: it is produced from an unpinned main checkout and its content can drift between machines. Override TOOLCHAIN_IMAGE only for deliberate toolchain development, never for the distributable lane.",
   "toolchain": {
     "platform": "linux/arm64",
@@ -8,26 +8,26 @@
     "note": "The image's own platform and the cross triple it exports. build-mlp1.sh refuses an image of any other platform, and the container refuses any other triple, so an override image for toolchain development cannot silently build for a different target."
   },
   "flags": {
-    "project": "Utility-Muffin-Research-Kitchen/mlp1-toolchain",
-    "commit": "4a34497d90654bb4478852ccd99452ab2889de0f",
+    "project": "Utility-Muffin-Research-Kitchen/xylem-toolchain",
+    "commit": "e08c03833e95e0fd0d142f0930c78410158f4fe6",
     "archive": {
       "type": "github-commit-tarball",
-      "url": "https://github.com/Utility-Muffin-Research-Kitchen/mlp1-toolchain/archive/4a34497d90654bb4478852ccd99452ab2889de0f.tar.gz",
-      "filename": "mlp1-toolchain-4a34497d9065.tar.gz",
-      "size": 12095,
-      "sha256": "435fe68a72cca46d942390e581ab9ecf67036db3a583de794155e831f8b0a4bf"
+      "url": "https://github.com/Utility-Muffin-Research-Kitchen/xylem-toolchain/archive/e08c03833e95e0fd0d142f0930c78410158f4fe6.tar.gz",
+      "filename": "xylem-toolchain-e08c03833e95.tar.gz",
+      "size": 21637,
+      "sha256": "5cbf0fb24abb2f845d150e2fa65a7d8b0cb2835af978015d4f15e39ce4458cf1"
     },
     "files": [
       {
-        "path": "flags/mlp1-build-flags.env",
-        "sha256": "2a36b9c71f21c9de1579c26f8fd774ed98671e80b52210057770189de0b953a2"
+        "path": "flags/umrk-build-flags.env",
+        "sha256": "51f888fa76f46a07b46328ad0fdf7f9df91106082a3b2ecd67888ab3f1f0f84c"
       },
       {
-        "path": "flags/mlp1-build-flags.mk",
-        "sha256": "df1cc0978f74aacec95ec2dfb54518a61a4cdaa6fc9c1f8267ffe55a9048986f"
+        "path": "flags/umrk-build-flags.mk",
+        "sha256": "aa57477b59137148e203c09286193aa73eb1e78556e60a76a13c9c5f1fb3423c"
       }
     ],
-    "note": "Replaces the sibling ../mlp1-toolchain/flags mount: an arbitrary local checkout is not reproducible. The archive hash is the size/SHA receipt for one fetch of the pinned commit; GitHub tarballs are re-encoded occasionally (observed 2026-09-20: 12095 bytes via the API, 12081 via the web URL, identical extracted contents), so the file rows below are the authoritative check and a drifted receipt alone never blocks the build."
+    "note": "Replaces the sibling ../xylem-toolchain/flags mount: an arbitrary local checkout is not reproducible. The archive hash is the size/SHA receipt for one fetch of the pinned commit; GitHub tarballs are re-encoded occasionally (observed 2026-09-20: 12095 bytes via the API, 12081 via the web URL, identical extracted contents), so the file rows below are the authoritative check and a drifted receipt alone never blocks the build."
   },
   "submodules": {
     "note": "Every submodule of the pinned upstream commit, recursively, as git submodule status --recursive reports it after fetch-upstream.sh. The build fails if any is missing, extra, at another commit, or not checked out at the recorded commit.",

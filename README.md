@@ -14,9 +14,9 @@ make package-mlp1
 ```
 
 The distributable lane builds inside the digest-pinned published
-`mlp1-toolchain` image and the locked flag files recorded in
+`xylem-toolchain` image and the locked flag files recorded in
 `locks/build-inputs.lock.json`, so a clean clone needs neither a local
-`mlp1-toolchain` checkout nor a locally tagged image. `scripts/fetch-build-inputs.sh`
+`xylem-toolchain` checkout nor a locally tagged image. `scripts/fetch-build-inputs.sh`
 fetches and hash-verifies the flags; upstream source and all generated artifacts
 stay in the ignored `workdir/` and `output/` directories.
 

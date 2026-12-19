@@ -20,7 +20,7 @@ if ! "$DOCKER" image inspect "$TOOLCHAIN_IMAGE" >/dev/null 2>&1; then
     if ! "$DOCKER" pull "$TOOLCHAIN_IMAGE"; then
         echo "could not obtain Docker image: $TOOLCHAIN_IMAGE" >&2
         echo "pull the lock-recorded published image, or build a development image" >&2
-        echo "with make -C ../mlp1-toolchain image and pass TOOLCHAIN_IMAGE explicitly" >&2
+        echo "with make -C ../xylem-toolchain image and pass TOOLCHAIN_IMAGE explicitly" >&2
         exit 1
     fi
 fi

@@ -17,7 +17,7 @@ file "$BINARY" | grep -q 'ELF 64-bit LSB.*ARM aarch64'
 "$DOCKER" run --rm \
     -v "$ROOT_DIR":/build:ro \
     "$TOOLCHAIN_IMAGE" \
-    bash -lc '
+    bash -c '
         set -euo pipefail
         binary=/build/output/mlp1/build/bin/flycast
         "$CROSS_TRIPLE-readelf" -d "$binary"
