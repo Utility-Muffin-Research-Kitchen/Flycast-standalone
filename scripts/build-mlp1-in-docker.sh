@@ -6,7 +6,7 @@ BUILD_DIR=/build/output/mlp1/cmake
 ARTIFACT_DIR=/build/output/mlp1/build
 
 # shellcheck source=/dev/null
-. /umrk-flags/mlp1-build-flags.env
+. /umrk-flags/umrk-build-flags.env
 
 # build-mlp1.sh passes the triple the lock records; the image exports its own.
 if [ -z "${UMRK_LOCKED_CROSS_TRIPLE:-}" ] ||
@@ -57,7 +57,7 @@ cmake -S "$SOURCE_DIR" -B "$BUILD_DIR" --fresh \
     -DUSE_DX11=OFF \
     -DUSE_HOST_SDL=ON \
     -DUSE_HOST_LIBZIP=OFF \
-    -DUSE_OPENMP=ON \
+    -DUSE_OPENMP=OFF \
     -DUSE_DISCORD=OFF \
     -DLIBUSB_ENABLE_UDEV=OFF
 

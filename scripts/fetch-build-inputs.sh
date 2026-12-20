@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fetch the lock-verified build flags for the MLP1 toolchain. Output:
+# Fetch the lock-verified build flags for the xylem toolchain. Output:
 # workdir/build-inputs/flags/, verified against locks/build-inputs.lock.json
 # (archive bytes and the two flag files themselves). The build mounts this
 # directory, never an arbitrary sibling checkout.
