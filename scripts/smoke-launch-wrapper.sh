@@ -22,9 +22,8 @@ mkdir -p "$PACKAGE_DIR/bin" "$PACKAGE_DIR/defaults" "$ROM_DIR" \
     "$SAVES_PATH_TEST/Flycast" "$STATES_PATH_TEST/Flycast"
 cp "$ROOT_DIR/config/mlp1/launch.sh" "$PACKAGE_DIR/launch.sh"
 cp "$ROOT_DIR/config/mlp1/emu.cfg" "$PACKAGE_DIR/defaults/emu.cfg"
-cp "$ROOT_DIR/config/mlp1/config.version" "$PACKAGE_DIR/defaults/config.version"
-cp "$ROOT_DIR/config/mlp1/SDL_Loong Gamepad.cfg" \
-    "$PACKAGE_DIR/defaults/SDL_Loong Gamepad.cfg"
+cp "$ROOT_DIR/config/mlp1/SDL_Leaf Gamepad.cfg" \
+    "$PACKAGE_DIR/defaults/SDL_Leaf Gamepad.cfg"
 touch "$ROM_PATH"
 
 cat >"$PACKAGE_DIR/bin/flycast" <<'EOF'
@@ -50,14 +49,11 @@ done
 EOF
 chmod 0755 "$PACKAGE_DIR/bin/flycast" "$PACKAGE_DIR/launch.sh"
 
-# Leaf's own OS says so with LEAF_DISPLAY_SERVER (below); every other case is
-# stock's, whatever the shell running this has.
-unset LEAF_DISPLAY_SERVER
-
 run_wrapper() {
     bios_path="${1:-$BIOS_PATH_TEST}"
     env -u UMRK_ENV_FILE -u LEAF_DISPLAY_OUTPUT -u LEAF_DISPLAY_CONNECTOR \
         -u LEAF_DISPLAY_MODE -u LEAF_DISPLAY_ASPECT \
+        -u SDL_AUDIODRIVER -u PULSE_SERVER -u FLYCAST_UI_ROTATE_90 \
         PLATFORM=mlp1 \
         SDCARD_PATH="$SDCARD_PATH_TEST" \
         USERDATA_PATH="$USERDATA_PATH_TEST" \
@@ -67,6 +63,10 @@ run_wrapper() {
         CHEATS_PATH="$CHEATS_PATH_TEST" \
         LOGS_PATH="$LOGS_PATH_TEST" \
         UMRK_RUNTIME_PATH="$RUNTIME_PATH_TEST" \
+        XDG_RUNTIME_DIR=/run/xylem/xdg \
+        WAYLAND_DISPLAY=wayland-1 \
+        CAT_WINDOW_WIDTH=960 \
+        CAT_WINDOW_HEIGHT=720 \
         JAWAKA_RETROARCH_JOYPAD_INDEX=1 \
         FLYCAST_PROBE=1 \
         FLYCAST_CONFIG_OVERRIDES='config:pvr.AutoSkipFrame=2' \
@@ -79,11 +79,18 @@ CONFIG_DIR="$USERDATA_PATH_TEST/flycast/config/flycast"
 LOG_FILE="$LOGS_PATH_TEST/flycast/flycast.log"
 for seeded_path in \
     "$CONFIG_DIR/emu.cfg" \
-    "$CONFIG_DIR/.umrk-defaults-version" \
-    "$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg" \
+    "$CONFIG_DIR/mappings/SDL_Leaf Gamepad.cfg" \
     "$LOG_FILE"; do
     if [ ! -f "$seeded_path" ]; then
         echo "launch wrapper did not create expected path: $seeded_path" >&2
+        exit 1
+    fi
+done
+for obsolete_path in \
+    "$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg" \
+    "$CONFIG_DIR/.umrk-defaults-version"; do
+    if [ -e "$obsolete_path" ]; then
+        echo "launch wrapper created obsolete path: $obsolete_path" >&2
         exit 1
     fi
 done
@@ -91,9 +98,11 @@ done
 grep -F "XDG_CONFIG_HOME=<$USERDATA_PATH_TEST/flycast/config>" "$LOG_FILE" >/dev/null
 grep -F "XDG_DATA_HOME=<$SAVES_PATH_TEST/Flycast/xdg>" "$LOG_FILE" >/dev/null
 grep -F "XDG_RUNTIME_DIR=<$RUNTIME_PATH_TEST/flycast>" "$LOG_FILE" >/dev/null
-grep -F 'SDL_VIDEODRIVER=<kmsdrm>' "$LOG_FILE" >/dev/null
-grep -F 'SDL_AUDIODRIVER=<pulseaudio>' "$LOG_FILE" >/dev/null
-grep -F 'FLYCAST_UI_ROTATE_90=<1>' "$LOG_FILE" >/dev/null
+grep -F 'SDL_VIDEODRIVER=<wayland>' "$LOG_FILE" >/dev/null
+grep -F 'WAYLAND_DISPLAY=</run/xylem/xdg/wayland-1>' "$LOG_FILE" >/dev/null
+grep -F 'SDL_AUDIODRIVER=<>' "$LOG_FILE" >/dev/null
+grep -F 'PULSE_SERVER=<>' "$LOG_FILE" >/dev/null
+grep -F 'FLYCAST_UI_ROTATE_90=<>' "$LOG_FILE" >/dev/null
 grep -F 'arg_0=<-config>' "$LOG_FILE" >/dev/null
 grep -F "config:Dreamcast.BiosPath=$BIOS_PATH_TEST/dc" "$LOG_FILE" >/dev/null
 if grep -F "$BIOS_PATH_TEST/dc;$BIOS_PATH_TEST" "$LOG_FILE" >/dev/null; then
@@ -102,124 +111,83 @@ if grep -F "$BIOS_PATH_TEST/dc;$BIOS_PATH_TEST" "$LOG_FILE" >/dev/null; then
 fi
 grep -F "config:Dreamcast.VMUPath=$SAVES_PATH_TEST/Flycast" "$LOG_FILE" >/dev/null
 grep -F "config:Dreamcast.SavestatePath=$STATES_PATH_TEST/Flycast" "$LOG_FILE" >/dev/null
+grep -F 'config:rend.Rotate90=no' "$LOG_FILE" >/dev/null
+if grep -F 'config:rend.Rotate90=yes' "$LOG_FILE" >/dev/null; then
+    echo "launch wrapper enabled rend.Rotate90 on Wayland" >&2
+    exit 1
+fi
+grep -F 'window:width=960,window:height=720' "$LOG_FILE" >/dev/null
 grep -F 'input:maple_sdl_joystick_0=-1' "$LOG_FILE" >/dev/null
 grep -F 'input:maple_sdl_joystick_1=0' "$LOG_FILE" >/dev/null
 grep -F 'config:pvr.rend=0' "$LOG_FILE" >/dev/null
 grep -F 'config:pvr.AutoSkipFrame=2' "$LOG_FILE" >/dev/null
 grep -F "arg_2=<$ROM_PATH>" "$LOG_FILE" >/dev/null
+
+# Fresh card defaults carry the final settings directly without migrations.
 grep -Fx 'Dreamcast.Cable = 0' "$CONFIG_DIR/emu.cfg" >/dev/null
-
-assert_current_mapping() {
-    for expected in \
-        'bind0 = 1:btn_a' \
-        'bind1 = 0:btn_b' \
-        'bind2 = 2:btn_x' \
-        'bind3 = 3:btn_y' \
-        'bind4 = 6:btn_trigger_left' \
-        'bind5 = 7:btn_trigger_right' \
-        'bind6 = 9:btn_start' \
-        'bind8 = 8:btn_d' \
-        'bind13 = 4:btn_c' \
-        'bind14 = 5:btn_z'; do
-        grep -F "$expected" \
-            "$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg" >/dev/null
-    done
-    grep -Fx '7' "$CONFIG_DIR/.umrk-defaults-version" >/dev/null
-    grep -Fx 'PerGameVmu = no' "$CONFIG_DIR/emu.cfg" >/dev/null
-}
-
-assert_current_mapping
-
-# Recreate the shipped version-1 state and prove the migrations run: version 2
-# moves the Menu button from Exit to Flycast's native menu, version 3 attaches
-# the Jump Pack, version 4 maps Select to Coin, and version 5 maps L1 to
-# Atomiswave arcade button 3. Version 6 separates the Dreamcast triggers onto
-# L2/R2 and covers arcade button 6 on R1.
-sed -e 's/10:btn_menu/10:btn_escape/' \
-    -e '/^bind8 = 8:btn_d$/d' \
-    -e '/^bind13 = 4:btn_c$/d' \
-    -e '/^bind14 = 5:btn_z$/d' \
-    -e 's/^bind4 = 6:/bind4 = 4:/' \
-    -e 's/^bind5 = 7:/bind5 = 5:/' \
-    -e 's/^bind9 = 256:/bind8 = 256:/' \
-    -e 's/^bind10 = 257:/bind9 = 257:/' \
-    -e 's/^bind11 = 258:/bind10 = 258:/' \
-    -e 's/^bind12 = 259:/bind11 = 259:/' \
-    "$PACKAGE_DIR/defaults/SDL_Loong Gamepad.cfg" \
-    >"$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg"
-sed -i.bak 's/^device1.2 = 3$/device1.2 = 1/' "$CONFIG_DIR/emu.cfg"
-rm -f "$CONFIG_DIR/emu.cfg.bak"
-printf '1\n' >"$CONFIG_DIR/.umrk-defaults-version"
-run_wrapper
-assert_current_mapping
-grep -F 'bind7 = 10:btn_menu' \
-    "$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg" >/dev/null
 grep -Fx 'device1.2 = 3' "$CONFIG_DIR/emu.cfg" >/dev/null
+grep -Fx 'PerGameVmu = no' "$CONFIG_DIR/emu.cfg" >/dev/null
+grep -Fx 'rend.Rotate90 = no' "$CONFIG_DIR/emu.cfg" >/dev/null
+cmp -s "$PACKAGE_DIR/defaults/SDL_Leaf Gamepad.cfg" \
+    "$CONFIG_DIR/mappings/SDL_Leaf Gamepad.cfg" || {
+    echo "launch wrapper did not seed SDL_Leaf Gamepad.cfg from defaults" >&2
+    exit 1
+}
+for expected in \
+    'mapping_name = Leaf Gamepad' \
+    'bind0 = 1:btn_a' \
+    'bind1 = 0:btn_b' \
+    'bind2 = 2:btn_x' \
+    'bind3 = 3:btn_y' \
+    'bind4 = 6:btn_trigger_left' \
+    'bind5 = 7:btn_trigger_right' \
+    'bind6 = 9:btn_start' \
+    'bind7 = 10:btn_menu' \
+    'bind8 = 8:btn_d' \
+    'bind13 = 4:btn_c' \
+    'bind14 = 5:btn_z'; do
+    grep -Fx "$expected" \
+        "$CONFIG_DIR/mappings/SDL_Leaf Gamepad.cfg" >/dev/null
+done
 
-# A byte-identical v3 mapping gains Coin without requiring a fresh install.
-sed -e '/^bind8 = 8:btn_d$/d' \
-    -e '/^bind13 = 4:btn_c$/d' \
-    -e '/^bind14 = 5:btn_z$/d' \
-    -e 's/^bind4 = 6:/bind4 = 4:/' \
-    -e 's/^bind5 = 7:/bind5 = 5:/' \
-    -e 's/^bind9 = 256:/bind8 = 256:/' \
-    -e 's/^bind10 = 257:/bind9 = 257:/' \
-    -e 's/^bind11 = 258:/bind10 = 258:/' \
-    -e 's/^bind12 = 259:/bind11 = 259:/' \
-    "$PACKAGE_DIR/defaults/SDL_Loong Gamepad.cfg" \
-    >"$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg"
-printf '3\n' >"$CONFIG_DIR/.umrk-defaults-version"
-run_wrapper
-assert_current_mapping
+# An already-absolute WAYLAND_DISPLAY is preserved as-is.
+env -u UMRK_ENV_FILE -u LEAF_DISPLAY_OUTPUT -u LEAF_DISPLAY_CONNECTOR \
+    -u LEAF_DISPLAY_MODE -u LEAF_DISPLAY_ASPECT \
+    PLATFORM=mlp1 SDCARD_PATH="$SDCARD_PATH_TEST" USERDATA_PATH="$USERDATA_PATH_TEST" \
+    BIOS_PATH="$BIOS_PATH_TEST" SAVES_PATH="$SAVES_PATH_TEST" STATES_PATH="$STATES_PATH_TEST" \
+    CHEATS_PATH="$CHEATS_PATH_TEST" LOGS_PATH="$LOGS_PATH_TEST" \
+    UMRK_RUNTIME_PATH="$RUNTIME_PATH_TEST" \
+    XDG_RUNTIME_DIR=/run/xylem/xdg \
+    WAYLAND_DISPLAY=/run/custom/wayland-2 \
+    "$PACKAGE_DIR/launch.sh" "$ROM_PATH"
+grep -F 'WAYLAND_DISPLAY=</run/custom/wayland-2>' "$LOG_FILE" >/dev/null
 
-# A byte-identical v4 mapping gains arcade Button 3.
-sed -e '/^bind13 = 4:btn_c$/d' \
-    -e '/^bind14 = 5:btn_z$/d' \
-    -e 's/^bind4 = 6:/bind4 = 4:/' \
-    -e 's/^bind5 = 7:/bind5 = 5:/' \
-    "$PACKAGE_DIR/defaults/SDL_Loong Gamepad.cfg" \
-    >"$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg"
-printf '4\n' >"$CONFIG_DIR/.umrk-defaults-version"
-run_wrapper
-assert_current_mapping
-
-# A byte-identical v5 mapping gains separate triggers and arcade Button 6.
-sed -e '/^bind14 = 5:btn_z$/d' \
-    -e 's/^bind4 = 6:/bind4 = 4:/' \
-    -e 's/^bind5 = 7:/bind5 = 5:/' \
-    "$PACKAGE_DIR/defaults/SDL_Loong Gamepad.cfg" \
-    >"$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg"
-printf '5\n' >"$CONFIG_DIR/.umrk-defaults-version"
-run_wrapper
-assert_current_mapping
-
-# A v6 install upgraded to v2.7 keeps its shared VMUs: the missing
-# PerGameVmu line is pinned to the v2.6 default under [config] ...
-grep -v '^PerGameVmu = ' "$CONFIG_DIR/emu.cfg" >"$CONFIG_DIR/emu.cfg.tmp"
-mv "$CONFIG_DIR/emu.cfg.tmp" "$CONFIG_DIR/emu.cfg"
-printf '6\n' >"$CONFIG_DIR/.umrk-defaults-version"
-run_wrapper
-assert_current_mapping
-[ "$(grep -c '^PerGameVmu = ' "$CONFIG_DIR/emu.cfg")" = 1 ]
-awk '/^\[/ { section = $0 } /^PerGameVmu = / { print section }' \
-    "$CONFIG_DIR/emu.cfg" | grep -Fx '[config]' >/dev/null
-
-# ... while a player who chose per-game VMUs keeps that choice.
-sed 's/^PerGameVmu = no$/PerGameVmu = yes/' "$CONFIG_DIR/emu.cfg" \
+# Existing beta cards have rend.Rotate90 = yes in emu.cfg: the wrapper must
+# keep overriding it to no at launch without touching the user's file.
+sed 's/^rend.Rotate90 = no$/rend.Rotate90 = yes/' "$CONFIG_DIR/emu.cfg" \
     >"$CONFIG_DIR/emu.cfg.tmp"
 mv "$CONFIG_DIR/emu.cfg.tmp" "$CONFIG_DIR/emu.cfg"
-printf '6\n' >"$CONFIG_DIR/.umrk-defaults-version"
+beta_cfg_sha_before="$(shasum -a 256 "$CONFIG_DIR/emu.cfg" | awk '{print $1}')"
 run_wrapper
-grep -Fx 'PerGameVmu = yes' "$CONFIG_DIR/emu.cfg" >/dev/null
-sed 's/^PerGameVmu = yes$/PerGameVmu = no/' "$CONFIG_DIR/emu.cfg" \
+grep -F 'config:rend.Rotate90=no' "$LOG_FILE" >/dev/null
+if grep -F 'config:rend.Rotate90=yes' "$LOG_FILE" >/dev/null; then
+    echo "launch wrapper failed to override rend.Rotate90=yes from a beta card" >&2
+    exit 1
+fi
+beta_cfg_sha_after="$(shasum -a 256 "$CONFIG_DIR/emu.cfg" | awk '{print $1}')"
+if [ "$beta_cfg_sha_before" != "$beta_cfg_sha_after" ]; then
+    echo "launch wrapper modified an existing beta card's emu.cfg" >&2
+    exit 1
+fi
+sed 's/^rend.Rotate90 = yes$/rend.Rotate90 = no/' "$CONFIG_DIR/emu.cfg" \
     >"$CONFIG_DIR/emu.cfg.tmp"
 mv "$CONFIG_DIR/emu.cfg.tmp" "$CONFIG_DIR/emu.cfg"
 
 printf '\n[user]\ncustom = preserved\n' >>"$CONFIG_DIR/emu.cfg"
-printf '\n# user mapping edit\n' >>"$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg"
+printf '\n# user mapping edit\n' >>"$CONFIG_DIR/mappings/SDL_Leaf Gamepad.cfg"
 config_sha_before="$(shasum -a 256 "$CONFIG_DIR/emu.cfg" | awk '{print $1}')"
 mapping_sha_before="$(
-    shasum -a 256 "$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg" |
+    shasum -a 256 "$CONFIG_DIR/mappings/SDL_Leaf Gamepad.cfg" |
         awk '{print $1}'
 )"
 
@@ -227,7 +195,7 @@ run_wrapper
 
 config_sha_after="$(shasum -a 256 "$CONFIG_DIR/emu.cfg" | awk '{print $1}')"
 mapping_sha_after="$(
-    shasum -a 256 "$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg" |
+    shasum -a 256 "$CONFIG_DIR/mappings/SDL_Leaf Gamepad.cfg" |
         awk '{print $1}'
 )"
 if [ "$config_sha_before" != "$config_sha_after" ] ||
@@ -308,17 +276,17 @@ done
 # standalone-ra-account-v1. The snapshot must reach the emulator itself and
 # nothing else: the wrapper's own helpers run before the exec and inherit this
 # process's environment, so it is scrubbed on entry and restored only for the
-# final exec. Prove both halves at once by shadowing the helper the defaults
-# migration runs (sha256sum) with one that records what it inherited.
+# final exec. Prove both halves at once by shadowing a helper the wrapper runs
+# on every launch (mkdir) with one that records what it inherited.
 SPY_DIR="$TMP_ROOT/spy"
 SPY_LOG="$TMP_ROOT/spy.log"
 mkdir -p "$SPY_DIR"
-REAL_SHA256SUM="$(command -v sha256sum)"
-if [ -z "$REAL_SHA256SUM" ]; then
-    echo "sha256sum is required by the launch wrapper smoke test" >&2
+REAL_MKDIR="$(command -v mkdir)"
+if [ -z "$REAL_MKDIR" ]; then
+    echo "mkdir is required by the launch wrapper smoke test" >&2
     exit 1
 fi
-cat >"$SPY_DIR/sha256sum" <<EOF
+cat >"$SPY_DIR/mkdir" <<EOF
 #!/usr/bin/env bash
 for name in UMRK_RA_ACCOUNT_VERSION UMRK_RA_ACCOUNT_STATE \\
     UMRK_RA_ACCOUNT_USERNAME UMRK_RA_ACCOUNT_PASSWORD UMRK_RA_ACCOUNT_REVISION \\
@@ -326,9 +294,9 @@ for name in UMRK_RA_ACCOUNT_VERSION UMRK_RA_ACCOUNT_STATE \\
     JAWAKA_CHEEVOS_EXTRA; do
     printf 'helper %s=<%s>\\n' "\$name" "\${!name-}" >>"$SPY_LOG"
 done
-exec "$REAL_SHA256SUM" "\$@"
+exec "$REAL_MKDIR" "\$@"
 EOF
-chmod 0755 "$SPY_DIR/sha256sum"
+chmod 0755 "$SPY_DIR/mkdir"
 
 RA_USERNAME="o'hara \"junior\""
 RA_PASSWORD='p@$$ w0rd; |, >&`~*?[]{}^%\!'
@@ -361,8 +329,6 @@ run_wrapper_account() {
         "$PACKAGE_DIR/launch.sh" "$ROM_PATH"
 }
 
-# Force the migration path so the shadowed helper actually runs this launch.
-printf '1\n' >"$CONFIG_DIR/.umrk-defaults-version"
 WRAPPER_OUT="$TMP_ROOT/wrapper.out"
 run_wrapper_account >"$WRAPPER_OUT" 2>&1
 
@@ -513,11 +479,12 @@ fi
 grep -F 'JAWAKA_CHEEVOS_PASSWORD[]=<>' "$LOG_FILE" >/dev/null
 grep -F 'UMRK_FLYCAST_RA_ROUTE=<>' "$LOG_FILE" >/dev/null
 
-# The screen jawakad reports (LEAF_DISPLAY_*). Unset or panel: the rotation for
-# the portrait panel, and emu.cfg's window. A TV: no rotation, the launcher's
-# TV mode as the window, and Flycast's stretch only when HDMI Output asks.
+# The screen jawakad reports (LEAF_DISPLAY_*). Unset or panel: upright at the
+# launcher's size (CAT_WINDOW_WIDTH x CAT_WINDOW_HEIGHT). A TV: upright at the
+# launcher's TV mode, with Flycast's stretch only when HDMI Output asks.
 run_wrapper_display() {
     env -u UMRK_ENV_FILE -u LEAF_DISPLAY_CONNECTOR \
+        -u SDL_AUDIODRIVER -u PULSE_SERVER -u FLYCAST_UI_ROTATE_90 \
         PLATFORM=mlp1 \
         SDCARD_PATH="$SDCARD_PATH_TEST" \
         USERDATA_PATH="$USERDATA_PATH_TEST" \
@@ -527,6 +494,10 @@ run_wrapper_display() {
         CHEATS_PATH="$CHEATS_PATH_TEST" \
         LOGS_PATH="$LOGS_PATH_TEST" \
         UMRK_RUNTIME_PATH="$RUNTIME_PATH_TEST" \
+        XDG_RUNTIME_DIR=/run/xylem/xdg \
+        WAYLAND_DISPLAY=wayland-1 \
+        CAT_WINDOW_WIDTH="${4:-960}" \
+        CAT_WINDOW_HEIGHT="${5:-720}" \
         LEAF_DISPLAY_OUTPUT="$1" \
         LEAF_DISPLAY_MODE="$2" \
         LEAF_DISPLAY_ASPECT="$3" \
@@ -540,16 +511,19 @@ assert_display_absent() {
     fi
 }
 
-run_wrapper
-grep -F 'FLYCAST_UI_ROTATE_90=<1>' "$LOG_FILE" >/dev/null
-grep -F 'config:rend.Rotate90=yes' "$LOG_FILE" >/dev/null
-assert_display_absent 'window:width='
-
 run_wrapper_display panel '720x960@60' '4:3'
-grep -F 'FLYCAST_UI_ROTATE_90=<1>' "$LOG_FILE" >/dev/null
-grep -F 'config:rend.Rotate90=yes' "$LOG_FILE" >/dev/null
-assert_display_absent 'window:width='
+grep -F 'SDL_VIDEODRIVER=<wayland>' "$LOG_FILE" >/dev/null
+grep -F 'WAYLAND_DISPLAY=</run/xylem/xdg/wayland-1>' "$LOG_FILE" >/dev/null
+grep -F 'FLYCAST_UI_ROTATE_90=<>' "$LOG_FILE" >/dev/null
+grep -F 'config:rend.Rotate90=no' "$LOG_FILE" >/dev/null
+grep -F 'window:width=960,window:height=720' "$LOG_FILE" >/dev/null
+assert_display_absent 'config:rend.Rotate90=yes'
 assert_display_absent 'config:rend.ScreenStretching='
+
+# Another xylem board's screen size is carried through CAT_WINDOW_*.
+run_wrapper_display panel '640x480@60' '4:3' 640 480
+grep -F 'config:rend.Rotate90=no' "$LOG_FILE" >/dev/null
+grep -F 'window:width=640,window:height=480' "$LOG_FILE" >/dev/null
 
 run_wrapper_display hdmi '1280x720@60' '4:3'
 grep -F 'FLYCAST_UI_ROTATE_90=<>' "$LOG_FILE" >/dev/null
@@ -570,44 +544,4 @@ assert_display_absent 'window:width='
 run_wrapper_display hdmi '1280x7a0' '4:3'
 assert_display_absent 'window:width='
 
-# Leaf's own OS (LEAF_DISPLAY_SERVER=wayland): a Wayland client, upright at the
-# launcher's size; the compositor's socket by full path, since XDG_RUNTIME_DIR
-# moves to Flycast's own folder; the OS's SDL picks its own audio; and the Leaf
-# Gamepad starts from the Loong's mapping. Stock never seeds that mapping.
-if [ -e "$CONFIG_DIR/mappings/SDL_Leaf Gamepad.cfg" ]; then
-    echo "launch wrapper seeded the Leaf Gamepad mapping on stock" >&2
-    exit 1
-fi
-env -u UMRK_ENV_FILE -u LEAF_DISPLAY_OUTPUT -u LEAF_DISPLAY_CONNECTOR \
-    -u LEAF_DISPLAY_MODE -u LEAF_DISPLAY_ASPECT -u SDL_AUDIODRIVER -u PULSE_SERVER \
-    PLATFORM=mlp1 \
-    SDCARD_PATH="$SDCARD_PATH_TEST" \
-    USERDATA_PATH="$USERDATA_PATH_TEST" \
-    BIOS_PATH="$BIOS_PATH_TEST" \
-    SAVES_PATH="$SAVES_PATH_TEST" \
-    STATES_PATH="$STATES_PATH_TEST" \
-    CHEATS_PATH="$CHEATS_PATH_TEST" \
-    LOGS_PATH="$LOGS_PATH_TEST" \
-    UMRK_RUNTIME_PATH="$RUNTIME_PATH_TEST" \
-    LEAF_DISPLAY_SERVER=wayland \
-    XDG_RUNTIME_DIR=/run/gg/xdg \
-    WAYLAND_DISPLAY=wayland-1 \
-    CAT_WINDOW_WIDTH=960 \
-    CAT_WINDOW_HEIGHT=720 \
-    "$PACKAGE_DIR/launch.sh" "$ROM_PATH"
-grep -F 'SDL_VIDEODRIVER=<wayland>' "$LOG_FILE" >/dev/null
-grep -F 'WAYLAND_DISPLAY=</run/gg/xdg/wayland-1>' "$LOG_FILE" >/dev/null
-grep -F "XDG_RUNTIME_DIR=<$RUNTIME_PATH_TEST/flycast>" "$LOG_FILE" >/dev/null
-grep -F 'SDL_AUDIODRIVER=<>' "$LOG_FILE" >/dev/null
-grep -F 'PULSE_SERVER=<>' "$LOG_FILE" >/dev/null
-grep -F 'FLYCAST_UI_ROTATE_90=<>' "$LOG_FILE" >/dev/null
-grep -F 'config:rend.Rotate90=no' "$LOG_FILE" >/dev/null
-grep -F 'window:width=960,window:height=720' "$LOG_FILE" >/dev/null
-assert_display_absent 'config:rend.Rotate90=yes'
-cmp -s "$PACKAGE_DIR/defaults/SDL_Loong Gamepad.cfg" \
-    "$CONFIG_DIR/mappings/SDL_Leaf Gamepad.cfg" || {
-    echo "launch wrapper did not seed the Leaf Gamepad mapping on Wayland" >&2
-    exit 1
-}
-
-printf 'Verified launch wrapper paths, quoting, seed policy, account and route handoff, RetroArch credential scrub, probe override policy, user-config preservation, the panel and TV display handoff, and the Wayland client on xylem\n'
+printf 'Verified launch wrapper paths, quoting, seed policy, beta-card Rotate90 override, account and route handoff, RetroArch credential scrub, probe override policy, user-config preservation, and the Wayland panel and TV display handoff\n'

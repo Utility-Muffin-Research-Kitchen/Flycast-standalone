@@ -41,15 +41,12 @@ that directory under:
 ```
 
 The current default configuration is the captured standalone parity profile:
-native 480p GLES, MLP1 rotation, threaded rendering, per-strip sorting, AICA
-DSP disabled, and adaptive GPU frame skipping. It deliberately keeps fixed
-frame skipping disabled.
+native 480p GLES, upright rendering (`rend.Rotate90 = no`), threaded rendering,
+per-strip sorting, AICA DSP disabled, and adaptive GPU frame skipping. It
+deliberately keeps fixed frame skipping disabled.
 
-When `FLYCAST_UI_ROTATE_90=1`, the MLP1 rotation patch lays out Flycast's
-ImGui UI in landscape and rotates
-those UI vertices to the portrait-mounted KMS framebuffer. Gameplay continues
-to use Flycast's existing `rend.Rotate90` renderer path, so opening the native
-menu does not add a full-frame rotation copy to normal emulation.
+Flycast runs as a Wayland client under xylem's compositor, which owns the
+display and panel orientation.
 
 ## RetroAchievements account
 
@@ -132,8 +129,8 @@ The package manifest inventories and hashes every payload file.
 
 Each controller slot keeps one shared VMU (`vmu_save_A1.bin` and so on), as it
 did with v2.6. Flycast v2.7 defaults to a separate VMU per game, which would
-hide existing saves behind blank per-game cards, so the shipped config and the
-version 7 migration set `PerGameVmu = no` unless the player already chose.
+hide existing saves behind blank per-game cards, so the shipped config sets
+`PerGameVmu = no`.
 
 The canonical user-supplied files are `BIOS/dc/dc_boot.bin` (optional but
 recommended for Dreamcast), `BIOS/dc/awbios.zip`, `BIOS/dc/naomi.zip`, and
@@ -141,10 +138,10 @@ recommended for Dreamcast), `BIOS/dc/awbios.zip`, `BIOS/dc/naomi.zip`, and
 Current Flycast creates its own writable Dreamcast NVRAM; `dc_flash.bin` is not
 required.
 
-The MLP1 mapping uses **L2/R2** for Dreamcast's analog triggers. Arcade buttons
-1-6 are **A**, **B**, **L1**, **X**, **Y**, and **R1**; **Select** inserts a
-coin. Metal Slug 6 therefore uses **L1** for Grenade. **Menu** opens Flycast's
-native menu.
+The default `Leaf Gamepad` mapping uses **L2/R2** for Dreamcast's analog
+triggers. Arcade buttons 1-6 are **A**, **B**, **L1**, **X**, **Y**, and
+**R1**; **Select** inserts a coin. Metal Slug 6 therefore uses **L1** for
+Grenade. **Menu** opens Flycast's native menu.
 
 Dreamcast defaults to VGA output; Flycast falls back to composite for software
 that does not support VGA.

@@ -16,8 +16,7 @@ for path in \
     "$PACKAGE_DIR/bin/flycast" \
     "$PACKAGE_DIR/launch.sh" \
     "$PACKAGE_DIR/defaults/emu.cfg" \
-    "$PACKAGE_DIR/defaults/config.version" \
-    "$PACKAGE_DIR/defaults/SDL_Loong Gamepad.cfg" \
+    "$PACKAGE_DIR/defaults/SDL_Leaf Gamepad.cfg" \
     "$PACKAGE_DIR/ra-account-v1" \
     "$PACKAGE_DIR/ra-route-v1" \
     "$PACKAGE_DIR/licenses/Flycast-GPL-2.0.txt" \
@@ -66,7 +65,6 @@ jq -e '
     .platform == "mlp1" and
     .kind == "standalone-emulator" and
     .package_schema_version == 1 and
-    (.config_schema_version | type == "number") and
     (.dynamic_dependencies | type == "array" and length > 0) and
     (.files | type == "array" and length > 0)
 ' "$MANIFEST" >/dev/null
@@ -107,13 +105,6 @@ case "$manifest_version" in
         exit 1
         ;;
 esac
-
-config_version="$(tr -d '[:space:]' <"$PACKAGE_DIR/defaults/config.version")"
-manifest_config_version="$(jq -r '.config_schema_version' "$MANIFEST")"
-if [ "$config_version" != "$manifest_config_version" ]; then
-    echo "manifest config schema version does not match packaged default" >&2
-    exit 1
-fi
 
 binary_sha="$(shasum -a 256 "$PACKAGE_DIR/bin/flycast" | awk '{print $1}')"
 manifest_binary_sha="$(jq -r '.binary_sha256' "$MANIFEST")"

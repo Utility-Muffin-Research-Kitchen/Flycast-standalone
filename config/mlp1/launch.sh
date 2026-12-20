@@ -27,8 +27,8 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # standalone-ra-account-v1. Jawaka exports this child-only account snapshot to
 # an authorized emulator launch and to nothing else. Copy it into shell
-# variables and unset it before anything runs: every helper below (cp, sed,
-# sha256sum, awk, tr) inherits this process's environment, and the password
+# variables and unset it before anything runs: every helper below (mkdir, cp,
+# awk, grep) inherits this process's environment, and the password
 # has no business in any of them. It is re-exported immediately before the
 # emulator exec, and never logged, never echoed, never put in argv.
 umrk_ra_set_version="${UMRK_RA_ACCOUNT_VERSION+1}"
@@ -153,24 +153,6 @@ DATA_DIR="$DATA_HOME/flycast"
 LOG_DIR="$LOGS_PATH/flycast"
 LOG_FILE="$LOG_DIR/flycast.log"
 RUNTIME_DIR="$UMRK_RUNTIME_PATH/flycast"
-DEFAULTS_VERSION_FILE="$ROOT_DIR/defaults/config.version"
-INSTALLED_VERSION_FILE="$CONFIG_DIR/.umrk-defaults-version"
-LEGACY_V1_MAPPING_SHA256="f3ccd1c95c184463964299cc2803b3b8455d7a706b42492bb0a747747ad01e6f"
-LEGACY_V3_MAPPING_SHA256="d17e7f403db37c5762857561f9ce4242f9123c9a92433e7988ba90114acc2b8c"
-LEGACY_V4_MAPPING_SHA256="378c175613d93205237592dadb8156c0903839f784feb0eec60db0b171e689e3"
-LEGACY_V5_MAPPING_SHA256="8b6f09f1945e435438610d9edd5d5491c0e6fd6c5800c00e22fa40d9803ea9a4"
-
-if [ ! -f "$DEFAULTS_VERSION_FILE" ]; then
-    log "Flycast package is missing defaults/config.version"
-    exit 1
-fi
-DEFAULTS_VERSION="$(tr -d '[:space:]' <"$DEFAULTS_VERSION_FILE")"
-case "$DEFAULTS_VERSION" in
-    ''|*[!0-9]*)
-        log "invalid Flycast defaults version: $DEFAULTS_VERSION"
-        exit 1
-        ;;
-esac
 
 mkdir -p "$CONFIG_DIR/mappings" "$DATA_DIR" "$CACHE_HOME" "$HOME_DIR" \
     "$SAVE_ROOT" "$STATE_SAVE_ROOT" "$LOG_DIR" "$RUNTIME_DIR"
@@ -178,126 +160,17 @@ mkdir -p "$CONFIG_DIR/mappings" "$DATA_DIR" "$CACHE_HOME" "$HOME_DIR" \
 if [ ! -f "$CONFIG_DIR/emu.cfg" ]; then
     cp "$ROOT_DIR/defaults/emu.cfg" "$CONFIG_DIR/emu.cfg"
 fi
-if [ ! -f "$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg" ]; then
-    cp "$ROOT_DIR/defaults/SDL_Loong Gamepad.cfg" \
-        "$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg"
+if [ ! -f "$CONFIG_DIR/mappings/SDL_Leaf Gamepad.cfg" ]; then
+    cp "$ROOT_DIR/defaults/SDL_Leaf Gamepad.cfg" \
+        "$CONFIG_DIR/mappings/SDL_Leaf Gamepad.cfg"
 fi
 
-# Leaf on its own OS (xylem) runs every game as a client of its Wayland
-# compositor, and says so with LEAF_DISPLAY_SERVER=wayland; stock never sets
-# it. The compositor owns the display and turns the picture for the panel, so
-# Flycast draws upright at the launcher's size, as on a TV. Its socket is
-# named by full path here, since XDG_RUNTIME_DIR moves to Flycast's own folder
-# below. The pad there is the Leaf Gamepad: the Loong's buttons under another
-# name, so it starts from the same mapping (a later mapping upgrade below has
-# to cover both files).
-DISPLAY_IS_WAYLAND=0
-if [ "${LEAF_DISPLAY_SERVER:-}" = wayland ]; then
-    DISPLAY_IS_WAYLAND=1
-    case "${WAYLAND_DISPLAY:-wayland-0}" in
-        /*) ;;
-        *) export WAYLAND_DISPLAY="${XDG_RUNTIME_DIR:-/run}/${WAYLAND_DISPLAY:-wayland-0}" ;;
-    esac
-    if [ ! -f "$CONFIG_DIR/mappings/SDL_Leaf Gamepad.cfg" ]; then
-        cp "$ROOT_DIR/defaults/SDL_Loong Gamepad.cfg" \
-            "$CONFIG_DIR/mappings/SDL_Leaf Gamepad.cfg"
-    fi
-fi
-
-INSTALLED_VERSION=0
-if [ -f "$INSTALLED_VERSION_FILE" ]; then
-    INSTALLED_VERSION="$(tr -d '[:space:]' <"$INSTALLED_VERSION_FILE")"
-    case "$INSTALLED_VERSION" in
-        ''|*[!0-9]*)
-            log "invalid installed Flycast defaults version: $INSTALLED_VERSION"
-            exit 1
-            ;;
-    esac
-fi
-
-if [ "$INSTALLED_VERSION" -lt "$DEFAULTS_VERSION" ]; then
-    # Version 2 changes the MLP1 Menu binding from Flycast's Exit action to its
-    # native menu. Replace only the byte-identical version-1 mapping so user
-    # controller customizations remain untouched.
-    if [ "$INSTALLED_VERSION" -lt 2 ]; then
-        mapping_file="$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg"
-        mapping_sha="$(sha256sum "$mapping_file" | awk '{print $1}')"
-        if [ "$mapping_sha" = "$LEGACY_V1_MAPPING_SHA256" ]; then
-            cp "$ROOT_DIR/defaults/SDL_Loong Gamepad.cfg" "$mapping_file"
-        fi
-    fi
-    # Version 3 attaches the Jump Pack (Purupuru) to controller 1's second
-    # expansion slot so Dreamcast games can rumble; slot 1 keeps its VMU, which
-    # is how the hardware was normally used. emu.cfg is only seeded on a fresh
-    # install, so without this an existing install would never gain rumble.
-    #
-    # Unlike the v2 mapping migration this cannot checksum the file -- Flycast
-    # rewrites emu.cfg on exit, so it never matches a shipped hash. It therefore
-    # rewrites the slot only when it still holds the old default (a VMU), and
-    # cannot distinguish that from a user who deliberately chose a second VMU.
-    # Anyone who wants two back can set it in Flycast's own Controls settings.
-    if [ "$INSTALLED_VERSION" -lt 3 ] && [ -f "$CONFIG_DIR/emu.cfg" ]; then
-        if grep -q '^device1.2 = 1$' "$CONFIG_DIR/emu.cfg"; then
-            # Write-and-rename rather than sed -i: the in-place flag is not
-            # portable (BSD sed needs a suffix argument), and this wrapper is
-            # exercised on the host by the launch smoke test.
-            emu_cfg_new="$CONFIG_DIR/emu.cfg.umrk-new"
-            if sed 's/^device1.2 = 1$/device1.2 = 3/' \
-                    "$CONFIG_DIR/emu.cfg" >"$emu_cfg_new"; then
-                mv "$emu_cfg_new" "$CONFIG_DIR/emu.cfg"
-            else
-                rm -f "$emu_cfg_new"
-            fi
-        fi
-    fi
-    # Version 4 maps the MLP1 Select button to Dreamcast button D, which is
-    # Flycast's Coin input for Atomiswave and Naomi. Replace only the exact
-    # shipped v3 mapping so controller customizations remain untouched.
-    if [ "$INSTALLED_VERSION" -lt 4 ]; then
-        mapping_file="$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg"
-        mapping_sha="$(sha256sum "$mapping_file" | awk '{print $1}')"
-        if [ "$mapping_sha" = "$LEGACY_V3_MAPPING_SHA256" ]; then
-            cp "$ROOT_DIR/defaults/SDL_Loong Gamepad.cfg" "$mapping_file"
-        fi
-    fi
-    # Version 5 maps L1 to Dreamcast button C as well as its normal trigger;
-    # Atomiswave uses C for arcade button 3 (for example, MSlug6 Grenade).
-    if [ "$INSTALLED_VERSION" -lt 5 ]; then
-        mapping_file="$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg"
-        mapping_sha="$(sha256sum "$mapping_file" | awk '{print $1}')"
-        if [ "$mapping_sha" = "$LEGACY_V4_MAPPING_SHA256" ]; then
-            cp "$ROOT_DIR/defaults/SDL_Loong Gamepad.cfg" "$mapping_file"
-        fi
-    fi
-    # Version 6 gives Dreamcast triggers their physical L2/R2 controls and
-    # reserves L1/R1 for arcade buttons 3/6. Upgrade only the exact v5 map.
-    if [ "$INSTALLED_VERSION" -lt 6 ]; then
-        mapping_file="$CONFIG_DIR/mappings/SDL_Loong Gamepad.cfg"
-        mapping_sha="$(sha256sum "$mapping_file" | awk '{print $1}')"
-        if [ "$mapping_sha" = "$LEGACY_V5_MAPPING_SHA256" ]; then
-            cp "$ROOT_DIR/defaults/SDL_Loong Gamepad.cfg" "$mapping_file"
-        fi
-    fi
-    # Version 7 keeps one shared VMU per slot. Flycast v2.7 changed the
-    # PerGameVmu default from no to yes, so after the upgrade every game saw a
-    # blank per-game VMU and offered to create a new file while the player's
-    # saves sat untouched in vmu_save_A1.bin. Pin the v2.6 behavior only when
-    # emu.cfg has no PerGameVmu line; an explicit choice is left alone.
-    if [ "$INSTALLED_VERSION" -lt 7 ] && [ -f "$CONFIG_DIR/emu.cfg" ] &&
-            ! grep -q '^PerGameVmu = ' "$CONFIG_DIR/emu.cfg"; then
-        emu_cfg_new="$CONFIG_DIR/emu.cfg.umrk-new"
-        if awk '
-                { print }
-                $0 == "[config]" && !done { print "PerGameVmu = no"; done = 1 }
-                END { if (!done) { print ""; print "[config]"; print "PerGameVmu = no" } }
-            ' "$CONFIG_DIR/emu.cfg" >"$emu_cfg_new"; then
-            mv "$emu_cfg_new" "$CONFIG_DIR/emu.cfg"
-        else
-            rm -f "$emu_cfg_new"
-        fi
-    fi
-    printf '%s\n' "$DEFAULTS_VERSION" >"$INSTALLED_VERSION_FILE"
-fi
+# Resolve the Wayland socket to an absolute path before XDG_RUNTIME_DIR moves
+# to Flycast's own runtime folder below.
+case "${WAYLAND_DISPLAY:-wayland-0}" in
+    /*) ;;
+    *) export WAYLAND_DISPLAY="${XDG_RUNTIME_DIR:-/run}/${WAYLAND_DISPLAY:-wayland-0}" ;;
+esac
 
 export HOME="$HOME_DIR"
 export XDG_CONFIG_HOME="$CONFIG_HOME"
@@ -306,22 +179,12 @@ export XDG_CACHE_HOME="$CACHE_HOME"
 export XDG_RUNTIME_DIR="$RUNTIME_DIR"
 export TMPDIR="$RUNTIME_DIR"
 
-if [ "$DISPLAY_IS_WAYLAND" = 1 ]; then
-    # The OS's SDL picks its own audio driver: there it is ALSA, whose default
-    # device is PulseAudio's plugin, and PulseAudio is found by its own
-    # client.conf.
-    export SDL_VIDEODRIVER=wayland
-else
-    export SDL_VIDEODRIVER=kmsdrm
-    export SDL_KMSDRM_REQUIRE_DRM_MASTER=1
-    export SDL_AUDIODRIVER=pulseaudio
-    export PULSE_SERVER="${PULSE_SERVER:-unix:/tmp/pulse-socket}"
-fi
+# The OS's SDL picks its own audio driver (ALSA, whose default device is
+# PulseAudio's plugin, configured by PulseAudio's client.conf).
+export SDL_VIDEODRIVER=wayland
 # Leaf says which screen the game is on (LEAF_DISPLAY_*, set by jawakad; unset
-# means the built-in panel). The panel is a portrait part mounted sideways, so
-# the picture and the menus are rotated for it. A TV needs neither, and gets
-# the launcher's TV mode instead of the 640x480 window in emu.cfg: TVs show
-# some PC modes as black.
+# means the built-in panel). On a TV, use the launcher's TV mode instead of the
+# default panel size.
 DISPLAY_IS_TV=0
 DISPLAY_W=""
 DISPLAY_H=""
@@ -337,12 +200,6 @@ if [ "${LEAF_DISPLAY_OUTPUT:-panel}" = hdmi ]; then
             esac
             ;;
     esac
-fi
-if [ "$DISPLAY_IS_TV" = 1 ] || [ "$DISPLAY_IS_WAYLAND" = 1 ]; then
-    # The menu patch rotates whenever the variable exists, whatever its value.
-    unset FLYCAST_UI_ROTATE_90
-else
-    export FLYCAST_UI_ROTATE_90=1
 fi
 
 validate_virtual_path() {
@@ -375,8 +232,10 @@ append_override "audio:backend=sdl2"
 append_override "config:pvr.rend=0"
 append_override "config:rend.PerStripSorting=yes"
 append_override "config:rend.Resolution=480"
+# Older beta cards hold rend.Rotate90 = yes in emu.cfg, so keep overriding it
+# to no at each launch to keep the picture upright.
+append_override "config:rend.Rotate90=no"
 if [ "$DISPLAY_IS_TV" = 1 ]; then
-    append_override "config:rend.Rotate90=no"
     if [ -n "$DISPLAY_W" ]; then
         append_override "window:width=$DISPLAY_W"
         append_override "window:height=$DISPLAY_H"
@@ -386,12 +245,9 @@ if [ "$DISPLAY_IS_TV" = 1 ]; then
     if [ "${LEAF_DISPLAY_ASPECT:-4:3}" = stretch ]; then
         append_override "config:rend.ScreenStretching=134"
     fi
-elif [ "$DISPLAY_IS_WAYLAND" = 1 ]; then
-    append_override "config:rend.Rotate90=no"
+else
     append_override "window:width=${CAT_WINDOW_WIDTH:-960}"
     append_override "window:height=${CAT_WINDOW_HEIGHT:-720}"
-else
-    append_override "config:rend.Rotate90=yes"
 fi
 append_override "config:rend.ThreadedRendering=yes"
 append_override "config:rend.vsync=yes"
@@ -405,7 +261,7 @@ append_override "config:rend.ShowFPS=no"
 
 # Jawaka freezes a controller roster for each launch and exports it in
 # SDL_JOYSTICK_DEVICE as colon-separated event paths in player order --
-# wireless pads first, the calibrated virtual Loong last -- backed by a private
+# wireless pads first, the calibrated Leaf Gamepad last -- backed by a private
 # /dev/input holding exactly those devices. Roster slot N is SDL joystick N, so
 # bind them straight through to Dreamcast ports 0-3. The calibrated pad is only
 # index 0 when no wireless controller is connected, so it must not be assumed.
