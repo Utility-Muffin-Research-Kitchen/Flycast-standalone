@@ -33,8 +33,9 @@ The package version, `2.7.0`, is declared once as `FLYCAST_PACKAGE_VERSION` in
 tag's major and minor version, and is emitted as `package_version` in
 `build-manifest.json`; `verify-mlp1-package.sh` rejects any other form.
 
-`make package-mlp1` writes `output/mlp1/flycast/`. Leaf will eventually stage
-that directory under:
+`make package-mlp1` writes `output/mlp1/flycast/`. Leaf stages that directory
+(`make xylem-stage XYLEM_STAGE_FLAGS="--emulators flycast"`) and ships it in its
+release zips, under:
 
 ```text
 .system/leaf/platforms/mlp1/emulators/flycast/
