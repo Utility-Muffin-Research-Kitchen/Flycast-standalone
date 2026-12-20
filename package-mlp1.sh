@@ -17,8 +17,7 @@ for path in \
     "$SOURCE_DIR/LICENSE" \
     "$ROOT_DIR/config/mlp1/launch.sh" \
     "$ROOT_DIR/config/mlp1/emu.cfg" \
-    "$ROOT_DIR/config/mlp1/config.version" \
-    "$ROOT_DIR/config/mlp1/SDL_Loong Gamepad.cfg" \
+    "$ROOT_DIR/config/mlp1/SDL_Leaf Gamepad.cfg" \
     "$ROOT_DIR/config/mlp1/ra-account-v1" \
     "$ROOT_DIR/config/mlp1/ra-route-v1" \
     "$ROOT_DIR/licenses/THIRD-PARTY-NOTICES.txt"; do
@@ -42,10 +41,8 @@ install -m 0644 "$ROOT_DIR/config/mlp1/ra-account-v1" "$OUTPUT_DIR/ra-account-v1
 # to a bundled payload that carries this record next to the account record.
 install -m 0644 "$ROOT_DIR/config/mlp1/ra-route-v1" "$OUTPUT_DIR/ra-route-v1"
 install -m 0644 "$ROOT_DIR/config/mlp1/emu.cfg" "$OUTPUT_DIR/defaults/emu.cfg"
-install -m 0644 "$ROOT_DIR/config/mlp1/config.version" \
-    "$OUTPUT_DIR/defaults/config.version"
-install -m 0644 "$ROOT_DIR/config/mlp1/SDL_Loong Gamepad.cfg" \
-    "$OUTPUT_DIR/defaults/SDL_Loong Gamepad.cfg"
+install -m 0644 "$ROOT_DIR/config/mlp1/SDL_Leaf Gamepad.cfg" \
+    "$OUTPUT_DIR/defaults/SDL_Leaf Gamepad.cfg"
 install -m 0644 "$SOURCE_DIR/LICENSE" \
     "$OUTPUT_DIR/licenses/Flycast-GPL-2.0.txt"
 install -m 0644 "$ROOT_DIR/licenses/THIRD-PARTY-NOTICES.txt" \
@@ -99,18 +96,17 @@ Runtime layout:
 
 The initial config uses the validated performance profile. Flycast stores
 native per-game settings as sections in the same durable emu.cfg; the package
-does not duplicate the global config. MLP1 renderer, rotation, output, mapping,
-and storage paths are launch-time safety invariants.
+does not duplicate the global config. Renderer, upright orientation, output,
+mapping, and storage paths are launch-time safety invariants.
 
-On MLP1, L2/R2 are the Dreamcast triggers. Arcade buttons 1-6 are A, B, L1, X,
-Y, and R1; Select inserts a coin. L1 is therefore Grenade in Metal Slug 6.
+On Leaf Gamepad, L2/R2 are the Dreamcast triggers. Arcade buttons 1-6 are A, B,
+L1, X, Y, and R1; Select inserts a coin. L1 is therefore Grenade in Metal Slug 6.
 Menu opens Flycast's native menu. Dreamcast defaults to VGA output and falls
 back to composite for incompatible software.
 
 The RetroArch Flycast cores remain available as fallbacks.
 EOF
 
-config_version="$(tr -d '[:space:]' <"$ROOT_DIR/config/mlp1/config.version")"
 checksums_file="$(mktemp)"
 trap 'rm -f "$checksums_file"' EXIT
 
@@ -133,11 +129,9 @@ files_json="$(
 
 jq \
     --argjson package_schema_version 1 \
-    --argjson config_schema_version "$config_version" \
     --argjson files "$files_json" \
     '. + {
         package_schema_version: $package_schema_version,
-        config_schema_version: $config_schema_version,
         files: $files
     }' \
     "$BUILD_DIR/build-manifest.json" >"$OUTPUT_DIR/manifest.json"

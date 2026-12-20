@@ -78,6 +78,6 @@ System libraries
 ----------------
 
 The MLP1 package does not redistribute the dynamically linked system copies of
-SDL2, ALSA, PulseAudio, libcurl, zlib, libstdc++, libgcc, glibc, or the stock
-Mali GLES driver. Their names are recorded in manifest.json and the ELF
+SDL2, ALSA, PulseAudio, libcurl, zlib, libstdc++, libgcc, glibc, or the system
+GLES driver. Their names are recorded in manifest.json and the ELF
 provenance inventory.
