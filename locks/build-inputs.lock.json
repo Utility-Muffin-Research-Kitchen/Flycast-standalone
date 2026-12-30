@@ -184,6 +184,30 @@
       {
         "path": "patches/0007-imgui-gl3-vao-leak.patch",
         "sha256": "eba5939c1f7ca2a424c8556577497cc8419edc2b7c68f33983c6038a273f746e"
+      },
+      {
+        "path": "patches/0008-sh4-aica-speed.patch",
+        "sha256": "12cb34335bd38a2036f15c944b5545a99e8209b6cda72904a41d12247eca4753"
+      },
+      {
+        "path": "patches/0009-wince-idle.patch",
+        "sha256": "69a7735df44ca38d8347e132720dfc9173cf5839d3106d385414dcfedc738ee1"
+      },
+      {
+        "path": "patches/0010-direct-memory.patch",
+        "sha256": "00ba70f981430f389cff7861c41b81ea7d7a58caf9e5947908130600da3551e7"
+      },
+      {
+        "path": "patches/0011-fixed-sh4-registers.patch",
+        "sha256": "7d95fe48172f48f4126bae3e85c1c5666b2489f2650711c52e9bfa2dd814f279"
+      },
+      {
+        "path": "patches/0012-onchip-ram.patch",
+        "sha256": "0a18d9b07173e04346461dc702abd0e8d5e9fa9a6235a7c08bb5abc8b282e09a"
+      },
+      {
+        "path": "patches/0013-gles-draw-range.patch",
+        "sha256": "81be4a06ee384b0ea49cc53526e306f2ff3a1df3ebfdadfa569bc61f4c44b586"
       }
     ]
   }
