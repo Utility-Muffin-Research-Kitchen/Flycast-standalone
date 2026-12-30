@@ -21,6 +21,7 @@ for path in \
     "$PACKAGE_DIR/ra-route-v1" \
     "$PACKAGE_DIR/licenses/Flycast-GPL-2.0.txt" \
     "$PACKAGE_DIR/licenses/THIRD-PARTY-NOTICES.txt" \
+    "$PACKAGE_DIR/licenses/3326_cores_builds-MIT.txt" \
     "$PACKAGE_DIR/provenance/build-manifest.json" \
     "$PACKAGE_DIR/provenance/build-flags.env" \
     "$PACKAGE_DIR/provenance/elf-dynamic.txt" \

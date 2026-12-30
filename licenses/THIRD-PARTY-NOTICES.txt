@@ -20,6 +20,11 @@ license files for the embedded components that provide them:
 - xBRZ (GPL-3.0)
 - miniupnpc (BSD 3-Clause)
 
+This build also has speed patches by jokubasver from lcdyk0517/3326_cores_builds
+(patches 0008 to 0013 in Flycast-standalone). That repository releases its
+patches under the MIT License, Copyright (c) 2026 lcdyk0517. The text is in
+3326_cores_builds-MIT.txt.
+
 The source tree also embeds the following components whose notices are carried
 here because the Flycast snapshot does not contain a standalone license file:
 
