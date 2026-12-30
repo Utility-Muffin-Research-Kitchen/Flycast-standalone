@@ -1,0 +1,63 @@
+Give the Mali driver the vertex range of each draw, so it doesn't look for it by
+itself. This is only the gldraw.cpp part of the original. The rest swaps frames on a
+second GL context, which crashes under SDL's Wayland backend and gains nothing on xylem.
+
+Author: jokubasver
+Source: https://github.com/lcdyk0517/3326_cores_builds
+        patch/flycast-v2.7-opengl.patch, commit e040423ed3bf978c2bbdf55f69de738c9dc60330
+License: MIT for the patch, GPL-2.0 for the patched source, as Flycast
+
+diff --git a/core/rend/gles/gldraw.cpp b/core/rend/gles/gldraw.cpp
+index 76bb580..8ae923d 100644
+--- a/core/rend/gles/gldraw.cpp
++++ b/core/rend/gles/gldraw.cpp
+@@ -282,6 +282,29 @@ void SetGPState(const PolyParam* gp,u32 cflip=0)
+ 		setN2Uniforms(gp, CurrentShader, *gl.rendContext);
+ }
+ 
++static void drawIndexed(GLenum mode, u32 first, u32 count)
++{
++	const GLvoid *offset = (const GLvoid *)(gl.get_index_size() * first);
++#ifndef GLES2
++	if (gl.gl_major >= 3)
++	{
++		// The Mali driver looks for the range by itself if it isn't given, which takes more time than drawing
++		const u32 *idx = &gl.rendContext->idx[first];
++		u32 start = ~0u;
++		u32 end = 0;
++		for (u32 i = 0; i < count; i++)
++		{
++			start = std::min(start, idx[i]);
++			end = std::max(end, idx[i] + 1);	// 0 for primitive restarts
++		}
++		if (end != 0)
++			glDrawRangeElements(mode, start, end - 1, count, gl.index_type, offset);
++	}
++	else
++#endif
++		glDrawElements(mode, count, gl.index_type, offset);
++}
++
+ template <u32 Type, bool SortingEnabled>
+ void DrawList(const std::vector<PolyParam>& gply, int first, int count)
+ {
+@@ -302,8 +325,7 @@ void DrawList(const std::vector<PolyParam>& gply, int first, int count)
+ 			// depthFunc = never
+ 			continue;
+ 		SetGPState<Type,SortingEnabled>(params);
+-		glDrawElements(GL_TRIANGLE_STRIP, params->count, gl.index_type,
+-				(GLvoid*)(gl.get_index_size() * params->first)); glCheck();
++		drawIndexed(GL_TRIANGLE_STRIP, params->first, params->count); glCheck();
+ 	}
+ }
+ 
+@@ -320,8 +342,7 @@ static void drawSorted(int first, int count, bool multipass)
+ 	{
+ 		const PolyParam* params = &gl.rendContext->global_param_tr[gl.rendContext->sortedTriangles[p].polyIndex];
+ 		SetGPState<ListType_Translucent,true>(params);
+-		glDrawElements(GL_TRIANGLES, gl.rendContext->sortedTriangles[p].count, gl.index_type,
+-				(GLvoid*)(gl.get_index_size() * gl.rendContext->sortedTriangles[p].first));
++		drawIndexed(GL_TRIANGLES, gl.rendContext->sortedTriangles[p].first, gl.rendContext->sortedTriangles[p].count);
+ 	}
+ 
+ 	if (multipass && config::TranslucentPolygonDepthMask)

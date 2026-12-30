@@ -49,6 +49,26 @@ deliberately keeps fixed frame skipping disabled.
 Flycast runs as a Wayland client under xylem's compositor, which owns the
 display and panel orientation.
 
+## Speed patches
+
+Patches 0008 to 0013 make Flycast faster on small ARM64 devices. They are by
+[jokubasver](https://github.com/lcdyk0517/3326_cores_builds) for the RK3326, and
+their diffs are unchanged here. The top of each file names its source commit.
+
+| Patch | What it does |
+|---|---|
+| 0008 | Skips idle loops, keeps vector maths in NEON registers, runs the sound chip in batches |
+| 0009 | Skips idle loops in Windows CE games |
+| 0010 | Reaches memory directly in Windows CE games |
+| 0011 | Keeps the most used SH4 registers in host registers between blocks |
+| 0012 | Reaches the SH4's on-chip RAM directly |
+| 0013 | Gives the Mali driver the vertex range of each draw |
+
+They change no settings and no save state format. Three parts of the original
+series are left out: the Vulkan patches, because this build has no Vulkan; the
+default settings, because Leaf has its own; and the second GL context that swaps
+frames, because SDL's Wayland backend can't bind a context without a window.
+
 ## RetroAchievements account
 
 The RetroAchievements account is Leaf's, not this emulator's. Jawaka resolves
