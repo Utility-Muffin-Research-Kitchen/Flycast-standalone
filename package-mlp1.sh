@@ -20,6 +20,7 @@ for path in \
     "$ROOT_DIR/config/mlp1/SDL_Leaf Gamepad.cfg" \
     "$ROOT_DIR/config/mlp1/ra-account-v1" \
     "$ROOT_DIR/config/mlp1/ra-route-v1" \
+    "$ROOT_DIR/licenses/LICENSE.3326_cores_builds" \
     "$ROOT_DIR/licenses/THIRD-PARTY-NOTICES.txt"; do
     if [ ! -f "$path" ]; then
         echo "missing required package input: $path" >&2
@@ -61,6 +62,7 @@ install_license() {
     install -m 0644 "$source_path" "$OUTPUT_DIR/licenses/$output_name"
 }
 
+install_license "$ROOT_DIR/licenses/LICENSE.3326_cores_builds" "3326_cores_builds-MIT.txt"
 install_license "$SOURCE_DIR/core/deps/breakpad/LICENSE" "Breakpad-BSD-3-Clause.txt"
 install_license "$SOURCE_DIR/core/deps/DreamPicoPort-API/LICENSE" "DreamPicoPort-MIT.txt"
 install_license "$SOURCE_DIR/core/deps/DreamPicoPort-API/ext/libusb-cmake/libusb/COPYING" "libusb-LGPL-2.1.txt"

@@ -54,6 +54,8 @@ display and panel orientation.
 Patches 0008 to 0013 make Flycast faster on small ARM64 devices. They are by
 [jokubasver](https://github.com/lcdyk0517/3326_cores_builds) for the RK3326, and
 their diffs are unchanged here. The top of each file names its source commit.
+They come under the MIT License in `licenses/LICENSE.3326_cores_builds`, which
+goes in the package as `licenses/3326_cores_builds-MIT.txt`.
 
 | Patch | What it does |
 |---|---|
